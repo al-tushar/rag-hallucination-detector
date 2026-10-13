@@ -65,3 +65,14 @@ Report placement: Results section, "LLM judge size ablation" table.
 **Conclusion:** 1B model's reasoning reliability depends on output format, not just input. JSON format degrades accuracy even when format is respected. We adopt YES/NO with few-shot for the LLM judge detector.
 
 **Report placement:** Error analysis section, table "Prompt format × accuracy on 1B".
+
+## 2026-10-14: Week 1 completed
+
+- RAG pipeline end-to-end working (PDF → chunks → embeddings → FAISS → Ollama)
+- NLI detector: supported=0.99+, hallucination=0.19
+- LLM judge: 1B unreliable (0/2 with JSON, 1/2 with YES/NO), 3B reliable (2/2)
+- GitHub repo live: https://github.com/al-tushar/rag-hallucination-detector
+- PDF files excluded from Git via .gitignore
+- Git SSL fix applied: http.sslbackend schannel
+
+Next: Week 2 — RAGTruth dataset download and preprocessing.
