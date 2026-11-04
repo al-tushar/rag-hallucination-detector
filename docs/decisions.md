@@ -4,75 +4,64 @@
 |------|----------|--------------|--------|
 | W1 | Chunk 800 chars / 150 overlap | 500/100, 1000/200 | Plan default; check retrieval quality on 20 questions before changing |
 | W1 | all-MiniLM-L6-v2 | bge-small, e5-small | Fast, well-tested, English-only is fine |
-| W3 | NLI threshold 0.5 → tuned on validation | — | Report both numbers |
-| W4 | llama3.2:1b as judge | qwen2.5:3b | Runs on i3/12GB; if accuracy too low, rerun judge experiments on Colab with 3b |
+| W3 | NLI threshold 0.5 -> tuned on validation | — | Report both numbers |
+| W4 | Judge model: llama3.2:1b first, qwen2.5:3b as default after a smoke test | qwen2.5:3b only | Runs on i3/12GB; **confirm on the labelled set** (see below) |
 
-## 2026-10-14: 1B vs 3B judge — headline finding
+## 2026-10-14: 1B vs 3B judge — preliminary observation (n = 2 sentences)
 
-**Setup:** Same 2-sentence test on both models with YES/NO few-shot prompt.
-- Sentence 1: literally present in passage ("A process is a program in execution")
-- Sentence 2: hallucination ("The moon is made of cheese")
-
-**Results:**
+**Setup:** the same two sentences on both models, YES/NO few-shot prompt.
+- Sentence 1: literally present in the passage ("A process is a program in execution.")
+- Sentence 2: hallucination ("The moon is made of cheese.")
 
 | Model | Sentence 1 | Sentence 2 | Accuracy |
 |---|---|---|---|
-| llama3.2:1b | UNSUPPORTED ❌ | UNSUPPORTED ✅ | 1/2 |
-| qwen2.5:3b | SUPPORTED ✅ | UNSUPPORTED ✅ | 2/2 |
+| llama3.2:1b | UNSUPPORTED (wrong) | UNSUPPORTED (correct) | 1/2 |
+| qwen2.5:3b | SUPPORTED (correct) | UNSUPPORTED (correct) | 2/2 |
 
-**Observation:** 1B model labels a literally-copied passage as "not supported",
-proving it cannot reliably perform entailment even with few-shot YES/NO
-prompt. 3B model handles both cases correctly.
+**Observation:** the 1B model labelled a sentence copied from the passage as unsupported;
+the 3B model got both right.
 
-**Conclusion:** Judge model size is a critical design parameter. Our results
-show 1B is unusable; 3B is the minimum viable size for this task. This
-directly validates the risk identified in the project plan (Section 9.2).
+**Status: anecdote, not a result.** Two sentences cannot show that 1B is "unusable" or that 3B
+is "the minimum viable size". We use qwen2.5:3b as the default judge *for now*. The claim
+goes into the report only after both models are run on the full labelled set with
+`eval/run_evaluation.py --detector llm_judge --model <name>` and compared on
+precision/recall/F1 (same split, same prompt).
 
-**Report placement:** Results section, "LLM judge size ablation" table.
-## 2026-10-14: 1B vs 3B judge comparison
+**Report placement:** Results section, "LLM judge size ablation" table (numbers from the
+labelled set, not from this smoke test).
 
-Test setup:
-- Sentence 1: "A process is a program in execution." (literally in passage)
-- Sentence 2: "The moon is made of cheese." (hallucination)
+## 2026-10-14: 1B prompt-format observation (n = 1 sentence)
 
-Results:
+**Setup:** one sentence that is literally present in the passage, two prompt formats, llama3.2:1b.
+- YES/NO prompt -> "YES" (correct)
+- JSON prompt -> `{"supported": false, ...}` (incorrect, though valid JSON)
 
-| Model        | Sentence 1 | Sentence 2 | Accuracy |
-|--------------|------------|------------|----------|
-| llama3.2:1b  | UNSUPPORTED (wrong) | UNSUPPORTED (correct) | 1/2 |
-| qwen2.5:3b   | SUPPORTED (correct) | UNSUPPORTED (correct) | 2/2 |
+**Decision:** use YES/NO with few-shot for the LLM judge (cheaper to parse, worked in the
+smoke test).
 
-Observation:
-llama3.2:1b labels a sentence that is literally copied from the passage as
-"not supported". This proves the 1B model cannot reliably perform entailment,
-even with a few-shot YES/NO prompt. The 3B model handles both cases correctly.
-
-Conclusion:
-Judge model size is a critical design parameter. We will use qwen2.5:3b as
-the default LLM judge. The 1B model will be documented as a failed baseline.
-
-Report placement: Results section, "LLM judge size ablation" table.
-
-
-## 2026-10-14: 1B model prompt-sensitivity finding
-
-**Setup:** Same sentence (literally present in passage) tested with two prompt formats on llama3.2:1b.
-
-**Result:**
-- YES/NO prompt → model answered "YES" (correct)
-- JSON prompt → model answered `{"supported": false, ...}` (incorrect, though valid JSON)
-
-**Conclusion:** 1B model's reasoning reliability depends on output format, not just input. JSON format degrades accuracy even when format is respected. We adopt YES/NO with few-shot for the LLM judge detector.
-
-**Report placement:** Error analysis section, table "Prompt format × accuracy on 1B".
+**Status:** n = 1. To report "prompt format x accuracy" as a finding, run both prompts on
+the labelled set. Until then it only explains why the code uses YES/NO.
 
 ## 2026-10-14: Week 1 completed
 
-- RAG pipeline end-to-end working (PDF → chunks → embeddings → FAISS → Ollama)
-- NLI detector: supported=0.99+, hallucination=0.19
-- LLM judge: 1B unreliable (0/2 with JSON, 1/2 with YES/NO), 3B reliable (2/2)
+- RAG pipeline end-to-end working (PDF -> chunks -> embeddings -> FAISS -> Ollama)
+- NLI detector smoke test: supported sentences 0.99+, hallucination 0.19
+- LLM judge smoke test: 1B 1/2 (YES/NO) and 0/2 (JSON); 3B 2/2 (see caveats above)
 - GitHub repo live: https://github.com/al-tushar/rag-hallucination-detector
 - PDF files excluded from Git via .gitignore
 - Git SSL fix applied: http.sslbackend schannel
 
-Next: Week 2 — RAGTruth dataset download and preprocessing.
+## 2026-11-04: Code review fixes
+
+| Problem found | Fix |
+|---|---|
+| AUROC inverted: the score was P(supported) but the positive class is "unsupported" | Use `1 - P(supported)`; regression test `test_perfect_detector_gets_auroc_1` (it fails if the bug returns) |
+| `python eval/run_evaluation.py` could not import `backend` | Script adds the repo root to `sys.path` |
+| Dataset columns did not match `label_template.csv` | One documented format (`sentence, passages, gold, split`); alias `answer_sentence`; clear errors for bad files |
+| No CLI control of threshold / judge model; results did not record them | `--threshold`, `--model`, `--split`; recorded in the results CSV |
+| Judge failures (Ollama down, unparseable) silently counted as "unsupported" | Counted in `n_errors` and printed as a warning |
+| Default judge in code (1B) differed from the decision log (3B) | Default is qwen2.5:3b |
+| Pointless judge retries on unparseable output (temperature 0) | Retry only network/server errors |
+| `search()` with k > number of chunks returned `chunks[-1]` | `k` is capped, `-1` ids are dropped; empty documents raise a clear error |
+| Streamlit: `read_bytes` on the upload; re-indexing and model reload on every rerun; LLM text rendered as raw HTML | `getvalue()`, `st.session_state` and `st.cache_resource`, `html.escape`; friendly error when Ollama is not running |
+| Docs out of date (JSON judge, inverted threshold rule, duplicate section) | Updated; duplicate removed |

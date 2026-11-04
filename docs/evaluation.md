@@ -21,11 +21,18 @@
   (final numbers). Never tune on the test split.
 - Record model, parameters, dataset and date for every experiment
   (`eval/results/results.csv` does this automatically).
-- Sentence is predicted `unsupported` when score ≥ threshold (NLI) or judge says no.
+- A sentence is predicted `unsupported` when its NLI entailment score is **below** the
+  threshold, or when the judge answers NO (or fails to answer; such cases are counted in
+  `n_errors` so they cannot hide).
+- Dataset format and command-line options: see `docs/api.md` (Eval) and
+  `eval/label_template.csv`. The `split` column marks each row `val` or `test`; run the
+  threshold search with `--split val` and report final numbers with `--split test`.
 
 ## Metrics
 
-Precision, recall, F1 (unsupported = positive class), AUROC when scores exist,
-mean per-sentence latency. Plus manual error analysis of false positives and false
+Precision, recall, F1 (unsupported = positive class), confusion counts (tp/fp/fn/tn),
+AUROC when scores exist, mean per-sentence latency. AUROC is computed from
+`1 - P(supported)` so that a higher score means "more likely unsupported", matching the
+positive class (this was inverted before 2026-11-04; see `decisions.md`). Plus manual error analysis of false positives and false
 negatives, grouped by failure type (e.g. paraphrase mismatch, multi-hop inference,
 judge format failure).

@@ -30,7 +30,8 @@ pip install -r requirements.txt
 Install [Ollama](https://ollama.com) and pull the models:
 
 ```bash
-ollama pull llama3.2:1b
+ollama pull llama3.2:1b   # answer generator (and the 1B judge baseline)
+ollama pull qwen2.5:3b    # default LLM judge
 ```
 
 ## Run the demo
@@ -44,13 +45,23 @@ Open http://localhost:8501, upload a PDF, ask a question, pick a detector in the
 ## Reproduce the evaluation
 
 ```bash
-# dataset CSV columns: sentence, gold, passages (chunks separated by " ||| ")
-python eval/run_evaluation.py --detector nli --dataset data/test_set.csv
-python eval/run_evaluation.py --detector llm_judge --dataset data/test_set.csv
+# dataset CSV columns: sentence, passages (chunks separated by " ||| "), gold, [split]
+# template: eval/label_template.csv
+python eval/run_evaluation.py --detector nli --dataset data/test_set.csv --threshold 0.5
+python eval/run_evaluation.py --detector llm_judge --model qwen2.5:3b --dataset data/test_set.csv
 ```
 
 Results are appended to `eval/results/results.csv` (one row per experiment: date,
-detector, dataset, precision, recall, F1, AUROC, mean latency).
+detector, model, threshold, dataset, split, confusion counts, precision, recall, F1,
+AUROC, mean latency, number of judge errors). Add `--predictions path.csv` to save every
+prediction for error analysis.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v      # fast, needs no Ollama / GPU
+python tests/manual/smoke_judge.py           # manual checks that need Ollama / models
+```
 
 ## Repository structure
 
@@ -59,6 +70,7 @@ detector, dataset, precision, recall, F1, AUROC, mean latency).
 | `backend/` | RAG pipeline, detectors, indexing |
 | `frontend/` | Streamlit demo |
 | `eval/` | Evaluation script, labelling template, result CSVs |
+| `tests/` | Unit tests (`test_core.py`) and manual smoke scripts (`manual/`) |
 | `data/` | Sample documents and labelled test sets (not committed if copyrighted) |
 | `docs/` | Architecture, API, evaluation and decision-log documents |
 

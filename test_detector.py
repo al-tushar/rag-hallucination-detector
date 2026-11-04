@@ -16,7 +16,7 @@ det = NLIDetector(threshold=0.5)
 results = det.verify(answer, passages)
 
 for r in results:
-    # SentenceVerdict object-এ label আর score থাকে
+    # SentenceVerdict object-label and  score 
     label = getattr(r, "label", "unsupported")
     score = getattr(r, "score", 0.0)
     sent = getattr(r, "sentence", "")
