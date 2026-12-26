@@ -102,7 +102,7 @@ with st.sidebar:
     st.divider()
     with st.expander("ℹ️ How it works"):
         st.markdown(
-            "1. **Upload** a PDF — it is chunked (800 chars, 150 overlap), "
+            "1. **Upload** a PDF, DOCX or PPTX — it is chunked (800 chars, 150 overlap), "
             "embedded and indexed in FAISS.\n"
             "2. **Ask** a question — the top-3 passages are retrieved and a "
             "local LLM answers from those passages only.\n"
@@ -136,8 +136,8 @@ st.markdown(
 
 c1, c2, c3 = st.columns(3)
 for col, num, title, text in [
-    (c1, "1", "📄 Upload a PDF",
-     "Your document is extracted, chunked, embedded and indexed with FAISS."),
+    (c1, "1", "📄 Upload a document",
+     "PDF, DOCX or PPTX — even scanned/picture PDFs (OCR). Extracted, chunked, embedded and indexed with FAISS."),
     (c2, "2", "❓ Ask a question",
      "A local LLM answers using only the three most relevant passages."),
     (c3, "3", "✅ Verify the answer",
@@ -176,19 +176,26 @@ pipeline = None
 # ---------------------------------------------------------------- upload
 st.subheader("📄 Step 1 — Upload your document")
 uploaded = st.file_uploader(
-    "Upload a PDF document", type=["pdf"],
-    help="English PDFs work best. The file is processed locally only.",
+    "Upload a document (PDF, DOCX, PPTX)",
+    type=["pdf", "docx", "pptx", "ppt"],
+    help="Scanned or picture PDFs are read with OCR. "
+         "The file is processed locally only.",
 )
 
 if uploaded:
     data = uploaded.getvalue()  # UploadedFile is a BytesIO: getvalue(), not read_bytes()
     file_hash = hashlib.sha256(data).hexdigest()
     if st.session_state.get("indexed_hash") != file_hash:
-        tmp = Path("data/tmp_upload.pdf")
+        suffix = Path(uploaded.name).suffix.lower() or ".pdf"
+        tmp = Path(f"data/tmp_upload{suffix}")
         tmp.parent.mkdir(exist_ok=True)
         tmp.write_bytes(data)
-        with st.spinner("Indexing document (extract → chunk → embed → FAISS)…"):
-            n_chunks = get_pipeline().ingest_pdf(str(tmp))
+        try:
+            with st.spinner("Indexing document (extract/OCR → chunk → embed → FAISS)…"):
+                n_chunks = get_pipeline().ingest_document(str(tmp))
+        except ValueError as e:
+            st.error(str(e))
+            st.stop()
         st.session_state["indexed_hash"] = file_hash
         st.session_state["n_chunks"] = n_chunks
         st.session_state.pop("result", None)
@@ -196,8 +203,8 @@ if uploaded:
     n_chunks = st.session_state.get("n_chunks", 0)
     if n_chunks == 0:
         st.error(
-            "No text could be extracted from this PDF. It may be a scanned "
-            "image PDF — please upload a text-based PDF."
+            "No text could be extracted from this document. If it is a scanned "
+            "PDF, check that OCR is installed (rapidocr-onnxruntime)."
         )
     else:
         m1, m2, m3 = st.columns(3)
@@ -206,7 +213,7 @@ if uploaded:
         m3.metric("💾 File size", f"{len(data) / 1024:.0f} KB")
         st.success(f"✅ Indexed {n_chunks} chunks. You can ask questions now.")
 else:
-    st.info("👆 Upload a PDF to begin. A course lecture or textbook chapter "
+    st.info("👆 Upload a PDF, DOCX or PPTX to begin. A course lecture or textbook chapter "
             "is a good first test.")
     d1, d2 = st.columns(2)
     with d1:
