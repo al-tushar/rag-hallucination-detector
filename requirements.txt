@@ -7,4 +7,8 @@ streamlit
 requests
 pandas
 scikit-learn
-numpy
+python-docx
+python-pptx
+PyMuPDF
+rapidocr-onnxruntime
+Pillow
