@@ -1,6 +1,10 @@
-"""Full RAG + verification pipeline (project plan Section 7.1)."""
+"""Full RAG + verification pipeline (project plan Section 7.1).
+
+Documents may be PDF (including scanned/picture pages, read with OCR),
+DOCX or PPTX — see backend/document_loader.py.
+"""
 import time
-from .document_loader import extract_text_from_pdf
+from .document_loader import extract_text
 from .chunker import chunk_text
 from .embeddings import Embedder
 from .generator import generate_answer
@@ -12,11 +16,20 @@ class RAGPipeline:
         self.generator_model = generator_model
         self.top_k = top_k
 
-    def ingest_pdf(self, pdf_path: str) -> int:
-        text = extract_text_from_pdf(pdf_path)
+    def ingest_document(self, file_path: str) -> int:
+        """Extract, chunk, embed and index a PDF/DOCX/PPTX document.
+
+        Returns the number of chunks indexed (0 if no text was found).
+        """
+        text = extract_text(file_path)
         chunks = chunk_text(text)
-        self.embedder.build(chunks)
+        if chunks:
+            self.embedder.build(chunks)
         return len(chunks)
+
+    # Backwards-compatible name used by earlier code and tests.
+    def ingest_pdf(self, pdf_path: str) -> int:
+        return self.ingest_document(pdf_path)
 
     def answer(self, question: str, detector=None) -> dict:
         passages = self.embedder.search(question, k=self.top_k)
