@@ -7,8 +7,7 @@ streamlit
 requests
 pandas
 scikit-learn
-python-docx
-python-pptx
+# python-docx / python-pptx are optional: built-in fallbacks are used if absent
 PyMuPDF
 rapidocr-onnxruntime
 Pillow

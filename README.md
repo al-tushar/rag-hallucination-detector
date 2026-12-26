@@ -1,62 +1,65 @@
-# 🔍 RAG Hallucination Detector
+# RAG Hallucination Detector
 
 A **sentence-level verification layer** for Retrieval-Augmented Generation (RAG)
 systems. Upload a document, ask a question, and every sentence of the
 AI-generated answer is checked against the retrieved source passages and
-labelled **supported** (🟢 green) or **unsupported** (🔴 red — a possible
+labelled **supported** (green) or **unsupported** (red — a possible
 hallucination).
 
+> **Course project** — Software Documentation Specifications & Standards (SDSS),
+> Zhengzhou University.
+> **Author:** Abdullah Al Tushar (202380090155)
 
 <!-- Screenshot: save a screenshot of the running app as docs/screenshot.png
      and uncomment the next line.
 ![demo screenshot](docs/screenshot.png)
 -->
 
-## ✨ Features
+## Features
 
-- 📄 **Multi-format documents** — PDF, DOCX and PPTX
+- **Multi-format documents** — PDF, DOCX and PPTX
   - **Scanned / picture PDFs** are read automatically with **OCR**
     (RapidOCR — no separate Tesseract install needed)
   - DOCX: paragraphs and tables · PPTX: slide text, tables and speaker notes
   - Legacy `.ppt` files must first be saved as `.pptx` in PowerPoint
-- 🧩 **Retrieval pipeline** — text is chunked (800 characters, 150 overlap),
+- **Retrieval pipeline** — text is chunked (800 characters, 150 overlap),
   embedded with `all-MiniLM-L6-v2` and indexed in **FAISS**; the top-3
   passages are retrieved for each question
-- 🤖 **Grounded generation** — a local LLM (Ollama, `llama3.2:1b`,
+- **Grounded generation** — a local LLM (Ollama, `llama3.2:1b`,
   temperature 0) answers **only** from the retrieved passages and admits
   when the answer is not in the document
-- ⚖️ **Two interchangeable detectors** behind one common interface
+- **Two interchangeable detectors** behind one common interface
   `verify(answer, passages)`:
   - **Detector A — NLI:** `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`,
     maximum entailment probability across passages vs. a tunable threshold
     (default 0.5, adjustable in the sidebar)
   - **Detector B — LLM-as-judge:** a local Ollama model answers a fixed
     YES/NO few-shot prompt (`qwen2.5:3b` by default)
-- 🎯 **Trust score** — percentage of supported sentences, supported /
+- **Trust score** — percentage of supported sentences, supported /
   unsupported counts, per-sentence verdicts with confidence scores,
   retrieved source passages, and generation/detection latency
-- 🔒 **Local and private** — documents, generation and judging never leave
+- **Local and private** — documents, generation and judging never leave
   your machine; no paid API is used
-- ⚡ **Fast startup** — models load lazily on first use and are cached for
+- **Fast startup** — models load lazily on first use and are cached for
   the session, so the home page opens immediately
 
-## 🔬 Key experimental findings
+## Key experimental findings
 
 Recorded in [`docs/decisions.md`](docs/decisions.md):
 
 | Test | Result |
 |------|--------|
-| NLI detector, supported sentence | score **> 0.99** ✅ |
-| NLI detector, hallucinated sentence ("The moon is made of cheese") | score **0.19** ✅ |
-| LLM judge `llama3.2:1b`, same 2 sentences | **1/2** correct — even a literally copied sentence was judged unsupported ❌ |
-| LLM judge `qwen2.5:3b`, same 2 sentences | **2/2** correct ✅ |
+| NLI detector, supported sentence | score **> 0.99** |
+| NLI detector, hallucinated sentence ("The moon is made of cheese") | score **0.19** |
+| LLM judge `llama3.2:1b`, same 2 sentences | **1/2** correct — even a literally copied sentence was judged unsupported |
+| LLM judge `qwen2.5:3b`, same 2 sentences | **2/2** correct |
 | 1B judge, JSON prompt vs YES/NO prompt | JSON format degraded accuracy; YES/NO few-shot adopted |
 
 **Conclusion:** judge model size is a critical design parameter — 1B is
 unusable as a judge, 3B is the minimum viable size. The NLI detector is the
 recommended default.
 
-## 🏗️ How it works
+## How it works
 
 ```mermaid
 flowchart LR
@@ -84,7 +87,7 @@ See [`docs/architecture.md`](docs/architecture.md) for design choices,
 [`docs/api.md`](docs/api.md) for the programming interface, and
 [`docs/evaluation.md`](docs/evaluation.md) for the evaluation protocol.
 
-## 🚀 Installation
+## Installation
 
 Requirements: Python 3.11/3.12 and [Ollama](https://ollama.com).
 
@@ -104,7 +107,7 @@ ollama pull qwen2.5:3b        # LLM-as-judge detector
 
 The embedding and NLI models are downloaded automatically on first use.
 
-## ▶️ Run the demo
+## ▶Run the demo
 
 ```bash
 streamlit run frontend/app.py
@@ -123,7 +126,7 @@ Open <http://localhost:8501>, then:
 > NLI and Ollama models load into memory once. After that, responses are
 > much faster.
 
-## 📊 Reproduce the evaluation
+## Reproduce the evaluation
 
 ```bash
 # Dataset CSV columns: sentence, gold, passages (chunks separated by " ||| ")
@@ -140,7 +143,7 @@ passages — a sentence that is true in the real world but absent from the
 passages counts as *unsupported*, because this project measures
 **faithfulness to sources**, not world truth.
 
-## 📁 Repository structure
+## Repository structure
 
 | Path | Content |
 |------|---------|
@@ -151,7 +154,7 @@ passages counts as *unsupported*, because this project measures
 | `docs/` | Architecture, API, evaluation and decision-log documents |
 | `test_*.py` | Manual demonstration scripts for the detectors and pipeline |
 
-## ⚠️ Limitations
+## Limitations
 
 - English documents only; sentence-level faithfulness to the *provided
   sources*, not general world truth.
@@ -163,7 +166,7 @@ passages counts as *unsupported*, because this project measures
 - The tool reduces risk but **cannot guarantee** an answer is correct —
   always check red sentences against the sources.
 
-## 🛠️ Troubleshooting
+## Troubleshooting
 
 | Problem | Fix |
 |---------|-----|
@@ -173,7 +176,7 @@ passages counts as *unsupported*, because this project measures
 | Legacy `.ppt` upload is rejected | Open it in PowerPoint and save as `.pptx`, then upload again. |
 | Judge verdicts look wrong with `llama3.2:1b` | Expected — use `qwen2.5:3b` (see Key experimental findings). |
 
-## 📜 License and data
+## License and data
 
 All models and libraries are free/open source. Documents processed must be
 ones you are allowed to use; copyrighted files are not uploaded to this

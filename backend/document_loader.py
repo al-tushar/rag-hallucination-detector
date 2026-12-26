@@ -77,9 +77,52 @@ def extract_text_from_pdf(file_path: str) -> str:
     return "\n".join(page_texts)
 
 
+# --- Built-in fallbacks (no python-docx / python-pptx needed) -------------
+# DOCX and PPTX files are zip archives of XML, so their text can be read
+# with only the standard library. These fallbacks are used automatically
+# when the optional libraries are not installed.
+
+def _docx_text_fallback(file_path: str) -> str:
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(file_path) as z:
+        root = ET.fromstring(z.read("word/document.xml"))
+    parts = []
+    for para in root.findall(".//w:p", ns):
+        text = "".join(t.text or "" for t in para.findall(".//w:t", ns)).strip()
+        if text:
+            parts.append(text)
+    return "\n".join(parts)
+
+
+def _pptx_text_fallback(file_path: str) -> str:
+    import re
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    with zipfile.ZipFile(file_path) as z:
+        slides = sorted(
+            (n for n in z.namelist()
+             if re.match(r"ppt/slides/slide\d+\.xml$", n)),
+            key=lambda n: int(re.search(r"(\d+)", n.split("/")[-1]).group(1)),
+        )
+        parts = []
+        for i, name in enumerate(slides, start=1):
+            root = ET.fromstring(z.read(name))
+            texts = [t.text.strip() for t in root.findall(".//a:t", ns)
+                     if t.text and t.text.strip()]
+            if texts:
+                parts.append(f"Slide {i}:\n" + "\n".join(texts))
+    return "\n\n".join(parts)
+
+
 def extract_text_from_docx(file_path: str) -> str:
     """Return paragraphs and table text from a Word .docx file."""
-    from docx import Document
+    try:
+        from docx import Document
+    except ImportError:
+        return _docx_text_fallback(file_path)
 
     doc = Document(file_path)
     parts = [p.text for p in doc.paragraphs if p.text.strip()]
@@ -93,7 +136,10 @@ def extract_text_from_docx(file_path: str) -> str:
 
 def extract_text_from_pptx(file_path: str) -> str:
     """Return slide text, table text and speaker notes from a .pptx file."""
-    from pptx import Presentation
+    try:
+        from pptx import Presentation
+    except ImportError:
+        return _pptx_text_fallback(file_path)
 
     prs = Presentation(file_path)
     parts = []
