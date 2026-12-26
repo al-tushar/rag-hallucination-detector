@@ -6,9 +6,6 @@ AI-generated answer is checked against the retrieved source passages and
 labelled **supported** (green) or **unsupported** (red — a possible
 hallucination).
 
-> **Course project** — Software Documentation Specifications & Standards (SDSS),
-> Zhengzhou University.
-> **Author:** Abdullah Al Tushar (202380090155)
 
 <!-- Screenshot: save a screenshot of the running app as docs/screenshot.png
      and uncomment the next line.
